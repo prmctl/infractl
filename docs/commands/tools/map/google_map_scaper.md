@@ -10,5 +10,5 @@ python3 scripts/engine.py start
 python3 scripts/scrape.py \
   "مرکز خرید در تهران" --city "Tehran, Iran" --lang fa 
   --country ir --grid 4 --deep-scan --full 
-  --out /home/parham/Documents/samyar/data/tehran/shopping_centers.csv
+  --out /home/parham/Documents/samyar/data/tehran/parks.csv
 ```
