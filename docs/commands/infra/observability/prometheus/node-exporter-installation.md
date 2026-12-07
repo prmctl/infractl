@@ -1,178 +1,108 @@
-# Node Exporter — Native Linux Installation
+# Node Exporter — Production Installation Runbook
 
-Scope: Ubuntu amd64, systemd, single-host monitoring stack. Fresh installation only.
+Install Node Exporter on Ubuntu/Debian using the distribution-maintained package. Prometheus runs on a separate server and scrapes metrics over TCP port 9100.
 
-Release status: review candidate; validate approved versions and execute in staging before production. Existing installations require a separate change plan.
+Example addresses (replace with actual addresses):
 
-## 0. Preflight
+- Prometheus server: `192.168.1.10`
+- Monitored server: `192.168.1.12`
 
-Run in Bash. Stop on any unexpected error. Obtain change approval and record the host, operator, approved versions and maintenance window. Use an approved repository/network. Do not run over an existing installation.
+Use a trusted private monitoring network. For untrusted networks, use TLS with authentication or a secure VPN. Do not expose port 9100 to the public internet.
+
+## 1. Configure firewall
+
+Before installing Node Exporter, restrict inbound TCP port 9100 to the Prometheus server's actual source IP.
+
+If UFW is installed, check its status and existing rules:
 
 ```bash
-# Check OS, architecture, resources and privileges.
-cat /etc/os-release
-uname -m
-free -h
-df -h / /opt /var
-df -i / /opt /var
-sudo -v
-# Inspect existing service and listener; expect no installation or listener.
-systemctl cat node_exporter.service
+sudo ufw status numbered
+```
+
+If UFW is active and equivalent rules are not already present, run:
+
+```bash
+sudo ufw insert 1 allow in proto tcp from 192.168.1.10 to any port 9100
+sudo ufw insert 2 deny in proto tcp from any to any port 9100
+sudo ufw status numbered
+```
+
+Verify the allow rule precedes the deny rule and that IPv6 access is also restricted if available. On subsequent runs, inspect existing rules instead of blindly inserting them again.
+
+If UFW is inactive or unavailable, apply equivalent restrictions using the existing host or network firewall before proceeding. Do not enable UFW blindly on a remote server.
+
+## 2. Install and start
+
+Run on each monitored server:
+
+```bash
+sudo apt-get update && \
+  sudo apt-get install -y prometheus-node-exporter && \
+  sudo systemctl enable --now prometheus-node-exporter
+```
+
+## 3. Verify installation
+
+```bash
+systemctl is-active prometheus-node-exporter
+systemctl is-enabled prometheus-node-exporter
+systemctl show prometheus-node-exporter -p User -p Group
 sudo ss -lntp 'sport = :9100'
+dpkg-query -W prometheus-node-exporter
+curl --noproxy '*' --connect-timeout 5 --max-time 15 \
+  -fsS -o /dev/null -w 'HTTP %{http_code}\n' \
+  http://127.0.0.1:9100/metrics
 ```
 
-A missing unit is expected. Stop if the unit, listener, configuration, binaries or data from a previous installation exist. Confirm adequate capacity and record existing firewall rules before changing them.
+Expected: active, enabled, a non-root service user, a network-accessible listener on port 9100, and HTTP 200. If configured to bind only to a private IP, use that IP instead of loopback for the HTTP test.
 
-## Prerequisites
-
-Ubuntu Linux (amd64), systemd, sudo, curl, tar, jq, and CA certificates. Run commands in Bash. Use a trusted network or configure an approved proxy if required.
-
-Prometheus must already be healthy on this host. Install dependencies and inspect existing files.
+For troubleshooting:
 
 ```bash
-sudo apt update
-sudo apt install -y curl tar jq ca-certificates
-command -v node_exporter || true
-curl --noproxy '*' -fsS http://127.0.0.1:9090/-/ready || exit 1
+sudo journalctl -u prometheus-node-exporter -n 50 --no-pager
 ```
 
-## Download and verify
+## 4. Configure remote Prometheus
 
-``` bash
-VERSION=1.13.1
-PKG="node_exporter-${VERSION}.linux-amd64"
-URL="https://github.com/prometheus/node_exporter/releases/download/v${VERSION}"
-WORK=$(mktemp -d) || exit 1
-cd "$WORK" || exit 1
-curl -fLO "$URL/$PKG.tar.gz" || exit 1
-curl -fLO "$URL/sha256sums.txt" || exit 1
-grep -F " $PKG.tar.gz" sha256sums.txt | sha256sum -c - || { echo "Checksum failed" >&2; exit 1; }
-tar -xzf "$PKG.tar.gz" || exit 1
-sudo install -o root -g root -m 0755 "$PKG/node_exporter" /usr/local/bin/
-node_exporter --version
-getent passwd node_exporter || sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin node_exporter
+On the Prometheus server, verify connectivity to the monitored server:
+
+```bash
+curl --noproxy '*' --connect-timeout 5 --max-time 15 \
+  -fsS -o /dev/null -w 'HTTP %{http_code}\n' \
+  http://192.168.1.12:9100/metrics
 ```
 
-## Systemd service
+Expected: HTTP 200. Also verify from an unauthorized host that port 9100 is inaccessible.
 
-Write the following unit using `sudoedit /etc/systemd/system/node_exporter.service`.
+Add the target under `scrape_configs` in `prometheus.yml`. If the `node` job already exists, append the target to its existing configuration rather than creating a duplicate job.
 
-``` ini
-[Unit]
-Description=Prometheus Node Exporter
-Wants=network-online.target
-After=network-online.target
-[Service]
-Type=simple
-User=node_exporter
-Group=node_exporter
-ExecStart=/usr/local/bin/node_exporter --web.listen-address=127.0.0.1:9100 --log.level=info
-Restart=on-failure
-RestartSec=5s
-TimeoutStopSec=30s
-UMask=0027
-NoNewPrivileges=true
-ProtectKernelTunables=true
-ProtectKernelModules=true
-ProtectKernelLogs=true
-ProtectControlGroups=true
-RestrictSUIDSGID=true
-RestrictRealtime=true
-LockPersonality=true
-CapabilityBoundingSet=
-AmbientCapabilities=
-StandardOutput=journal
-StandardError=journal
-[Install]
-WantedBy=multi-user.target
-```
-
-Avoid mount and device isolation that changes host metric visibility.
-
-## Start and verify
-
-``` bash
-sudo systemd-analyze verify /etc/systemd/system/node_exporter.service || exit 1
-sudo systemctl daemon-reload
-sudo systemctl enable --now node_exporter || exit 1
-sudo systemctl status node_exporter --no-pager
-systemctl is-enabled node_exporter
-systemctl is-active node_exporter
-curl --noproxy '*' -fsS http://127.0.0.1:9100/metrics -o /tmp/node_exporter_metrics.txt
-grep '^node_filesystem_size_bytes{' /tmp/node_exporter_metrics.txt
-grep '^node_scrape_collector_success{' /tmp/node_exporter_metrics.txt | grep ' 0$' || true
-```
-
-Review unsuccessful collectors; unsupported hardware or kernel features can produce zero. Keep port 9100 private for local scraping.
-
-## Prometheus integration
-
-``` bash
-BACKUP="/etc/prometheus/prometheus.yml.bak.$(date +%Y%m%d-%H%M%S)"
-sudo cp -a /etc/prometheus/prometheus.yml "$BACKUP" || exit 1
-printf 'Backup: %s\n' "$BACKUP"
-sudoedit /etc/prometheus/prometheus.yml
-```
-
-Append the following job under the existing `scrape_configs` list. Adjust host labels.
-
-``` yaml
+```yaml
+scrape_configs:
   - job_name: node
     static_configs:
-      - targets: ["127.0.0.1:9100"]
-        labels:
-          hostname: monitoring
-          environment: production
+      - targets:
+          - '192.168.1.12:9100'
 ```
 
-``` bash
-sudo -u prometheus /usr/local/bin/promtool check config /etc/prometheus/prometheus.yml || exit 1
-# Reload only after successful validation.
-sudo systemctl reload prometheus
-# Wait for a scrape; repeat the checks until healthy (maximum 120s).
-curl --noproxy '*' -fsS http://127.0.0.1:9090/api/v1/targets | jq '.data.activeTargets[] | {job:.labels.job,health,lastError}'
-curl --noproxy '*' -fsSG http://127.0.0.1:9090/api/v1/query --data-urlencode 'query=node_memory_MemTotal_bytes' | jq '.data.result'
-```
-
-Expected: both targets UP and a non-empty query result.
-
-## Cleanup
+For a native systemd Prometheus installation with the standard configuration path, validate and reload:
 
 ```bash
-# Remove only the download workspace created above.
-cd /
-[ -n "${WORK:-}" ] && rm -rf -- "$WORK"
+promtool check config /etc/prometheus/prometheus.yml && \
+  sudo systemctl reload prometheus
 ```
 
-## Acceptance
+If reload is unsupported or Prometheus uses a different deployment method, use its normal configuration reload procedure after validation.
 
-```bash
-curl --noproxy '*' -fsS http://127.0.0.1:9090/api/v1/targets | jq -e '.data.activeTargets | (length == 2 and all(.health == "up"))'
-sudo ss -lntp 'sport = :9100'
+## 5. Confirm monitoring
+
+Open the Prometheus Targets page and confirm the new target is UP, or run this PromQL query:
+
+```promql
+up{job="node", instance="192.168.1.12:9100"}
 ```
 
-Expect true, a non-empty memory query and loopback only. Investigate failed required collectors.
+Expected value: `1` (assuming the default instance label is unchanged).
 
-## Rollback and backup
+## Maintenance
 
-Restore the exact backup recorded during integration before disabling the exporter. If the shell was closed, set BACKUP to the recorded path.
-
-```bash
-sudo cp -a "${BACKUP:?Set recorded backup path}" /etc/prometheus/prometheus.yml || exit 1
-sudo -u prometheus /usr/local/bin/promtool check config /etc/prometheus/prometheus.yml || exit 1
-sudo systemctl reload prometheus || exit 1
-sudo systemctl disable --now node_exporter
-```
-
-Verify Prometheus self-scrape remains UP. Back up the exporter binary, unit and Prometheus configuration to approved storage. Restore matching versions and permissions, reload systemd and repeat acceptance checks.
-
-## Troubleshooting and handover
-
-```bash
-# Inspect service failures and effective unit.
-sudo journalctl -u node_exporter -b -n 100 --no-pager
-systemctl cat node_exporter
-sudo ss -lntp 'sport = :9100'
-```
-
-Check configuration syntax, permissions, port conflicts and disk capacity before retrying. Record installed version, validation output, backup location and change result. Verify service recovery after an approved reboot. Review security advisories and test upgrades separately.
+Manage Node Exporter updates through the operating system's approved patch management process. After updates, verify service health and target availability again.
