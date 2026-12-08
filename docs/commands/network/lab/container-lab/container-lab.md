@@ -34,7 +34,7 @@ sudo containerlab graph -t topology.clab.yml
 
 
 
-# Lab Design 
+# Lab Sample
 
 
 ```yml

@@ -15,15 +15,19 @@ Before installing Node Exporter, restrict inbound TCP port 9100 to the Prometheu
 
 If UFW is installed, check its status and existing rules:
 
-```bash
+```sh
 sudo ufw status numbered
 ```
 
 If UFW is active and equivalent rules are not already present, run:
 
-```bash
+```sh
 sudo ufw insert 1 allow in proto tcp from 192.168.1.10 to any port 9100
+```
+```sh
 sudo ufw insert 2 deny in proto tcp from any to any port 9100
+```
+```sh
 sudo ufw status numbered
 ```
 
@@ -35,23 +39,41 @@ If UFW is inactive or unavailable, apply equivalent restrictions using the exist
 
 Run on each monitored server:
 
-```bash
-sudo apt-get update && \
-  sudo apt-get install -y prometheus-node-exporter && \
-  sudo systemctl enable --now prometheus-node-exporter
+```sh
+sudo apt-get update
+``` 
+```sh
+sudo apt-get install -y prometheus-node-exporter 
+```
+
+```sh
+sudo systemctl enable --now prometheus-node-exporter
 ```
 
 ## 3. Verify installation
 
-```bash
+```sh
 systemctl is-active prometheus-node-exporter
+```
+
+```sh
 systemctl is-enabled prometheus-node-exporter
+```
+
+```sh
 systemctl show prometheus-node-exporter -p User -p Group
+```
+
+```sh
 sudo ss -lntp 'sport = :9100'
+```
+
+```sh
 dpkg-query -W prometheus-node-exporter
-curl --noproxy '*' --connect-timeout 5 --max-time 15 \
-  -fsS -o /dev/null -w 'HTTP %{http_code}\n' \
-  http://127.0.0.1:9100/metrics
+```
+
+```sh
+curl --noproxy '*' --connect-timeout 5 --max-time 15 -fsS -o /dev/null -w 'HTTP %{http_code}\n' http://127.0.0.1:9100/metrics
 ```
 
 Expected: active, enabled, a non-root service user, a network-accessible listener on port 9100, and HTTP 200. If configured to bind only to a private IP, use that IP instead of loopback for the HTTP test.
@@ -67,9 +89,7 @@ sudo journalctl -u prometheus-node-exporter -n 50 --no-pager
 On the Prometheus server, verify connectivity to the monitored server:
 
 ```bash
-curl --noproxy '*' --connect-timeout 5 --max-time 15 \
-  -fsS -o /dev/null -w 'HTTP %{http_code}\n' \
-  http://192.168.1.12:9100/metrics
+curl --noproxy '*' --connect-timeout 5 --max-time 15 -fsS -o /dev/null -w 'HTTP %{http_code}\n' http://192.168.1.12:9100/metrics
 ```
 
 Expected: HTTP 200. Also verify from an unauthorized host that port 9100 is inaccessible.
@@ -86,9 +106,12 @@ scrape_configs:
 
 For a native systemd Prometheus installation with the standard configuration path, validate and reload:
 
-```bash
-promtool check config /etc/prometheus/prometheus.yml && \
-  sudo systemctl reload prometheus
+```sh
+promtool check config /etc/prometheus/prometheus.yml 
+```
+
+```sh
+sudo systemctl reload prometheus
 ```
 
 If reload is unsupported or Prometheus uses a different deployment method, use its normal configuration reload procedure after validation.
@@ -103,6 +126,3 @@ up{job="node", instance="192.168.1.12:9100"}
 
 Expected value: `1` (assuming the default instance label is unchanged).
 
-## Maintenance
-
-Manage Node Exporter updates through the operating system's approved patch management process. After updates, verify service health and target availability again.
