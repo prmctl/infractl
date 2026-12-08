@@ -6,9 +6,14 @@ Example addresses: Prometheus `192.168.1.10`, OpenVPN host `192.168.1.12`. Repla
 
 ## 1. Identify the OpenVPN status file
 
-```bash
+```sh
 systemctl list-units 'openvpn*' --all
+
+```sh
 sudo grep -REn '^[[:space:]]*(status|status-version)[[:space:]]' /etc/openvpn/
+```
+
+```sh
 sudo find /run/openvpn* /var/log/openvpn* -type f -iname '*status*' 2>/dev/null
 ```
 
@@ -29,8 +34,10 @@ sudo ufw status numbered
 
 If UFW is active, inspect existing rules and add the following only if equivalent correctly ordered rules are absent:
 
-```bash
+```sh
 sudo ufw insert 1 allow in proto tcp from 192.168.1.10 to any port 9176
+```
+```sh
 sudo ufw insert 2 deny in proto tcp from any to any port 9176
 ```
 
@@ -38,9 +45,14 @@ Otherwise enforce the same restriction using the existing host or network firewa
 
 ## 3. Install OpenVPN Exporter
 
-```bash
+```sh
 sudo apt-get update
+```
+```sh
 sudo apt-get install -y curl ca-certificates acl
+```
+
+```sh
 uname -m
 ```
 
@@ -72,9 +84,13 @@ id openvpn-exporter >/dev/null 2>&1 || sudo useradd --system --user-group --no-c
 
 Replace the status path below with the actual path. Grant read access only to the status file and traversal access to its parent directories where needed. Never grant access to private keys or credentials.
 
-```bash
+```sh
 STATUS_FILE=/var/log/openvpn/status.log
+```
+```sh
 sudo setfacl -m u:openvpn-exporter:r-- "$STATUS_FILE"
+```
+```sh
 sudo -u openvpn-exporter test -r "$STATUS_FILE"
 ```
 
@@ -108,16 +124,25 @@ WantedBy=multi-user.target
 
 Adjust the private listen address and status path. Multiple status files can be specified as a comma-separated list. The privacy option suppresses several client labels, but common names may still be exposed; treat metrics as sensitive.
 
-```bash
+```sh
 sudo systemctl daemon-reload
+```
+
+```sh
 sudo systemctl enable --now openvpn-exporter
 ```
 
 ## 5. Verify installation
 
-```bash
+```sh
 systemctl status openvpn-exporter --no-pager
+```
+
+```sh
 sudo ss -lntp 'sport = :9176'
+```
+
+```sh
 curl --noproxy '*' --connect-timeout 5 --max-time 15 -fsS http://192.168.1.12:9176/metrics | grep -E '^openvpn_(up|status_update_time_seconds|server_connected_clients)(\{| )'
 ```
 
@@ -184,17 +209,13 @@ Adjust freshness threshold to the actual status update interval. Validate rules 
 
 ## 8. Troubleshooting and maintenance
 
-```bash
+```sh
 sudo journalctl -u openvpn-exporter -n 100 --no-pager
+```
+
+```sh
 sudo systemctl cat openvpn-exporter
 ```
 
 Check status file freshness, format, permissions, firewall and private IP binding. Upgrade only to approved verified releases; retain the previous binary for rollback. Restarting the exporter alone does not require restarting OpenVPN.
 
-## References
-
-- https://github.com/natrontech/openvpn-exporter
-- https://github.com/natrontech/openvpn-exporter/releases
-- https://github.com/natrontech/openvpn-exporter/blob/main/SECURITY.md
-
-Scope: native OpenVPN Community Edition, not Access Server or Docker. Commands require environment-specific validation; this runbook has not been executed on the target infrastructure.
