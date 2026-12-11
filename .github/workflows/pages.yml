@@ -50,7 +50,7 @@ jobs:
           from pathlib import Path
 
           sections = [
-              "commands",
+              "docs",
               "laboratories",
               "template-library",
           ]

@@ -2,7 +2,7 @@
 
 Personal infrastructure documentation.
 
-- [Common Commands](commands/index.md)
+- [Common docs](docs/index.md)
 - [Laboratories](laboratories/index.md)
 - [Templates](templates/index.md)
 

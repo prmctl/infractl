@@ -6,7 +6,7 @@ ROOT = Path(__file__).resolve().parent
 DOCS = ROOT / "docs"
 
 SECTIONS = (
-    ("Common Commands", "commands"),
+    ("Common docs", "docs"),
     ("Laboratories", "laboratories"),
     ("Templates", "template-library"),
 )

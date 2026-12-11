@@ -17,7 +17,7 @@ def main():
 
     expected = [
         "Home",
-        "Common Commands",
+        "Common docs",
         "Laboratories",
         "Templates",
     ]
@@ -32,7 +32,7 @@ def main():
     )
 
     sections = {
-        "Common Commands": "commands",
+        "Common docs": "docs",
         "Laboratories": "laboratories",
         "Templates": "template-library",
     }
