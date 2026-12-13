@@ -81,11 +81,8 @@
 /etc/mysqld_exporter/
 └── .my.cnf
 
+
 ```
-
-
-
-
 ## Main Config File
 
 **/etc/prometheus/prometheus.yml**

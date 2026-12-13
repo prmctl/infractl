@@ -8,9 +8,11 @@ Example addresses: Prometheus `192.168.1.10`, OpenVPN host `192.168.1.12`. Repla
 
 ```sh
 systemctl list-units 'openvpn*' --all
+```
 
 ```sh
 sudo grep -REn '^[[:space:]]*(status|status-version)[[:space:]]' /etc/openvpn/
+
 ```
 
 ```sh
