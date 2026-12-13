@@ -1247,13 +1247,3 @@ Apply these conventions consistently across deployments.
 - Use a unique job name for each scrape configuration.
 - This reference has not been validated with a running Prometheus instance.
 
-## References
-
-Official documentation for adapting and maintaining the configuration.
-
-- [Prometheus configuration](https://prometheus.io/docs/prometheus/latest/configuration/configuration/)
-- [Exporters](https://prometheus.io/docs/instrumenting/exporters/)
-- [Alertmanager](https://prometheus.io/docs/alerting/latest/configuration/)
-- [Blackbox Exporter](https://github.com/prometheus/blackbox_exporter)
-- [SNMP Exporter](https://github.com/prometheus/snmp_exporter)
-- [MySQL Exporter](https://github.com/prometheus/mysqld_exporter)
