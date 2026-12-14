@@ -11,8 +11,15 @@ Linux full dashboard
 
 # Database
 
+
+
 ## Mysql
 ## PostgreSQL
+[PostgreSQL 9628](../../../../artifacts/grafana/postgresql/postgresql_9628_rev8.json)
+
+[PostgreSQL 25393](../../../../artifacts/grafana/postgresql/postgresql_25393_rev1.json)
+
+
 ## Redis
 
 
