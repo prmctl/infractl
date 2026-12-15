@@ -8,6 +8,9 @@ Run all commands on the target Docker host.
 
 ```bash
 sudo apt update
+```
+
+```sh
 sudo apt install -y ca-certificates curl
 ```
 
@@ -25,11 +28,16 @@ done
 
 ## 3. Add the Official Docker Repository
 
-```bash
+```sh
 sudo install -m 0755 -d /etc/apt/keyrings
+```
+```sh
 sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+```
+```sh
 sudo chmod a+r /etc/apt/keyrings/docker.asc
-
+```
+```sh
 sudo tee /etc/apt/sources.list.d/docker.sources >/dev/null <<EOF2
 Types: deb
 URIs: https://download.docker.com/linux/ubuntu
@@ -38,7 +46,8 @@ Components: stable
 Architectures: $(dpkg --print-architecture)
 Signed-By: /etc/apt/keyrings/docker.asc
 EOF2
-
+```
+```sh
 sudo apt update
 ```
 
@@ -46,19 +55,23 @@ sudo apt update
 
 ```bash
 sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+```
+```sh
 sudo systemctl enable --now docker containerd
 ```
 
 For controlled deployments, select approved package versions before installation:
 
-```bash
+```sh
 apt list --all-versions docker-ce
 ```
 
 ## 5. Configure the Docker Daemon
 
-```bash
+```sh
 sudo mkdir -p /etc/docker
+```
+```sh
 sudo nano /etc/docker/daemon.json
 ```
 
@@ -79,8 +92,10 @@ Merge the following settings into any existing configuration:
 
 Validate and apply during a maintenance window:
 
-```bash
+```sh
 sudo dockerd --validate --config-file=/etc/docker/daemon.json
+```
+```sh
 sudo systemctl restart docker
 ```
 
@@ -88,11 +103,19 @@ Existing containers must be recreated to inherit new logging defaults. Live rest
 
 ## 6. Verify Installation
 
-```bash
+```sh
 sudo systemctl is-active docker containerd
+```
+```sh
 sudo docker version
+```
+```sh
 sudo docker compose version
+```
+```sh
 sudo docker info
+```
+```sh
 sudo docker run --rm hello-world
 ```
 
@@ -106,7 +129,7 @@ sudo docker run --rm hello-world
 
 ## 8. Deployment Directory
 
-```bash
+```sh
 sudo mkdir -p /opt/docker/stacks
 ```
 
@@ -122,10 +145,16 @@ Keep each application in its own directory with a `compose.yaml`. Protect secret
 
 Validate and deploy from the application directory:
 
-```bash
+```sh
 sudo docker compose config --quiet
+```
+```sh
 sudo docker compose pull
+```
+```sh
 sudo docker compose up -d
+```
+```sh
 sudo docker compose ps
 ```
 
@@ -133,8 +162,14 @@ sudo docker compose ps
 
 ```bash
 sudo docker ps -a
+```
+```sh
 sudo docker stats --no-stream
+```
+```sh
 sudo docker system df
+```
+```sh
 sudo journalctl -u docker --since today
 ```
 
