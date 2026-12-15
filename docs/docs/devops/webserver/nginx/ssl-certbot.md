@@ -33,7 +33,10 @@ server {
 sudo ln -sfn /etc/nginx/sites-available/example.com /etc/nginx/sites-enabled/example.com
 ```
 ```sh
-sudo nginx -t 
+sudo nginx -t
+```
+
+```sh
 sudo systemctl reload nginx
 ```
 
@@ -41,7 +44,12 @@ sudo systemctl reload nginx
 
 ```sh
 sudo mkdir -p /var/www/certbot/.well-known/acme-challenge
+```
+
+```sh
 sudo chmod -R 755 /var/www/certbot
+```
+```sh
 sudo certbot --nginx -d example.com --redirect
 ```
 
