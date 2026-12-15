@@ -7,6 +7,7 @@ docker login registry.example.com
 ```
 
 if have a specific port 
+
 ```sh
 docker login registry.example.com:5000
 ```

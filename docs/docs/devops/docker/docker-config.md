@@ -2,8 +2,23 @@
 # Docker Config 
 
 PATH
+
 ```sh
 /etc/docker/daemon.json 
+```
+
+```sh
+sudo docker info --format '{{json .ServerVersion}}'
+```
+
+Json Version
+
+```sh
+sudo docker info --format '{{json .ServerVersion}}'
+```
+formated version
+```sh
+sudo docker info --format '{{json .}}' | jq .
 ```
 
 # Docker Config Sample
