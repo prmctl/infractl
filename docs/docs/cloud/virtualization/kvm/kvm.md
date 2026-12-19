@@ -229,6 +229,415 @@ virsh define backup.xml
 ```
 
 # Network
+
+
+## VM Network Connection
+we have several methods for connect vms to virtual networks
+the diffrence between the methods is :
+- vm & host connections
+- vm & physical network
+- vm & Internet
+- vm & vm
+
+### NAT
+In this method, virtual machines are placed on a private network, and the host acts as a router and performs Network Address Translation (NAT).
+```sh
+                  [ Internet ]
+                       |
+                  [ Router ]
+                  192.168.1.1
+                       |
++----------------------|----------------------+
+| KVM Host             |                      |
+|                    eth0                     |
+|                192.168.1.10                 |
+|                      |                      |
+|              [ NAT / Routing ]              |
+|                      |                      |
+|              +---------------+              |
+|              |    virbr0     |              |
+|              | 192.168.122.1 |              |
+|              +---------------+              |
+|                 |         |                 |
+|               vnet0     vnet1               |
+|                 |         |                 |
+|              +-----+   +-----+              |
+|              | VM1 |   | VM2 |              |
+|              +-----+   +-----+              |
+|                 |         |                 |
+|       192.168.122.10   192.168.122.20       |
++---------------------------------------------+
+```
+Linux Components Used
+- Linux Bridge
+- TAP Interface
+- IP Forwarding
+- Netfilter
+- Masquerade
+- dnsmasq
+- Conntrack
+
+
+How It Works
+Suppose a virtual machine wants to connect to the Internet.
+Packet addresses before leaving the host:
+
+```sh
+Source:      192.168.122.10
+Destination: 8.8.8.8
+```
+Packet addresses after passing through the host:
+```sh
+Source:      192.168.1.10
+Destination: 8.8.8.8
+```
+The host modifies the source address and, upon receiving a response, forwards it to the corresponding virtual machine.
+Port forwarding can be used to allow inbound access from an external network.
+
+**Connectivity Status**
+
+| Connection                                  | Status                   |
+| ------------------------------------------- | ------------------------ |
+| Virtual machine to Internet                 | Supported                |
+| Virtual machine to host                     | Supported                |
+| Host to virtual machine                     | Supported                |
+| Virtual machine to virtual machine          | Supported                |
+| Virtual machine to physical network         | Supported                |
+| Physical network to virtual machine (inbound) | Not supported by default |
+
+
+**Advantages:** Easy setup, no need to modify the physical router, suitable for lab environments and outbound Internet access.
+
+**Disadvantages:** Limited inbound connectivity, potential need for port forwarding, and additional processing overhead for Network Address Translation (NAT).
+
+**Use Cases:** Lab environments, software development virtual machines, and virtual machines that do not require direct access from the physical network.
+
+#### In KVM
+default network type in kvm is this method
+
+config sample
+```xml
+<network>
+  <name>nat-net</name>
+  <forward mode='nat'/>
+  <bridge name='virbr10'/>
+  <ip address='192.168.122.1' prefix='24'>
+    <dhcp>
+      <range start='192.168.122.10'
+             end='192.168.122.200'/>
+    </dhcp>
+  </ip>
+</network>
+```
+
+
+
+### Bridge
+In this method, a software switch is created in Linux, to which the physical network interface and the virtual machines' network interfaces are connected.
+From the network's perspective, each virtual machine behaves like an independent computer.
+
+
+```sh
+                    [ Internet ]
+                         |
+                     [ Router ]
+                     192.168.1.1
+                         |
+                [ Physical Switch ]
+                         |
++------------------------|------------------------+
+| KVM Host               |                        |
+|                      eth0                       |
+|                        |                        |
+|          +-------------+-------------+          |
+|          |        Linux Bridge       |          |
+|          |            br0            |          |
+|          |       192.168.1.10        |          |
+|          +-------------+-------------+          |
+|                  |           |                  |
+|                vnet0       vnet1                |
+|                  |           |                  |
+|               +-----+     +-----+               |
+|               | VM1 |     | VM2 |               |
+|               +-----+     +-----+               |
+|                  |           |                  |
+|           192.168.1.20  192.168.1.30            |
++-------------------------------------------------+
+```
+
+
+
+
+### Isolated
+```sh
+                    [ Internet ]
+                         |
+                     [ Router ]
+                         |
++------------------------|------------------------+
+| KVM Host             eth0                       |
+|                   192.168.1.10                  |
+|                        |                        |
+|                        X                        |
+|                   No Forwarding                 |
+|                        X                        |
+|                        |                        |
+|              +----------------+                 |
+|              |     virbr1     |                 |
+|              |  10.10.10.1    |                 |
+|              +----------------+                 |
+|                  |         |                    |
+|                vnet0     vnet1                  |
+|                  |         |                    |
+|               +-----+   +-----+                 |
+|               | VM1 |   | VM2 |                 |
+|               +-----+   +-----+                 |
+|                  |         |                    |
+|             10.10.10.10  10.10.10.20            |
++-------------------------------------------------+
+```
+
+### Routed
+
+In this method, virtual machines are placed on a separate subnet, and the host acts as a router without performing Network Address Translation (NAT).
+
+```sh
+                    [ Internet ]
+                         |
+                     [ Router ]
+                     192.168.1.1
+                         |
+            Route: 10.20.0.0/24
+            Via:   192.168.1.10
+                         |
++------------------------|------------------------+
+| KVM Host               |                        |
+|                      eth0                       |
+|                   192.168.1.10                  |
+|                        |                        |
+|               +----------------+                |
+|               |   IP Routing   |                |
+|               |     No NAT     |                |
+|               +----------------+                |
+|                        |                        |
+|               +----------------+                |
+|               |     virbr2     |                |
+|               |   10.20.0.1    |                |
+|               +----------------+                |
+|                   |         |                   |
+|                 vnet0     vnet1                 |
+|                   |         |                   |
+|                +-----+   +-----+                |
+|                | VM1 |   | VM2 |                |
+|                +-----+   +-----+                |
+|                   |         |                   |
+|              10.20.0.10  10.20.0.20             |
++-------------------------------------------------+
+```
+
+
+
+
+### Macvtap
+
+This method allows a virtual machine to connect to the host's network interface without creating a traditional Linux bridge.
+The technology used is a combination of two Linux networking features:
+‍‍‍
+```sh
+MACVLAN + TAP = MACVTAP
+```
+
+```sh
+                    [ Internet ]
+                         |
+                     [ Router ]
+                     192.168.1.1
+                         |
+                [ Physical Switch ]
+                         |
++------------------------|------------------------+
+| KVM Host               |                        |
+|                      eth0                       |
+|                   192.168.1.10                  |
+|                        |                        |
+|              +---------+---------+              |
+|              |                   |              |
+|          macvtap0            macvtap1           |
+|              |                   |              |
+|           +-----+             +-----+           |
+|           | VM1 |             | VM2 |           |
+|           +-----+             +-----+           |
+|              |                   |              |
+|       192.168.1.20        192.168.1.30          |
+|                                                 |
+|             No Linux Bridge Device              |
++-------------------------------------------------+
+```
+
+How It Works : Each virtual machine has its own independent MAC address and connects to the host's physical network interface through a macvtap interface.
+Virtual machines are typically on the same physical subnet as the host.
+```sh
+eth0
+  |
+  +-- Host MAC
+  |
+  +-- macvtap0 --> VM1 MAC
+  |
+  +-- macvtap1 --> VM2 MAC
+```
+
+Important Limitation of Macvtap : A virtual machine typically cannot communicate directly with the host through the parent physical network interface.
+
+```sh
+VM1  <----------> LAN       OK
+VM1  <----------> Internet  OK
+VM1  <----X-----> Host      FAIL
+```
+
+To overcome this limitation, a second virtual network interface can be added to the virtual machine and connected to an internal network.
+```sh
++----------------------------------------+
+| KVM Host                               |
+|                                        |
+| eth0 ---------------------> LAN        |
+|   |                                    |
+| macvtap0                               |
+|   |                                    |
+|   |   +-------------------------+      |
+|   +---| NIC1                    |      |
+|       |          VM1            |      |
+|   +---| NIC2                    |      |
+|   |   +-------------------------+      |
+|   |                                    |
+| virbr1                                 |
+|   |                                    |
+| Host Internal IP                       |
++----------------------------------------+
+```
+
+### Compair Networks
+```sh
+NAT
+===============================
+[ VM ] -- [ Bridge ] -- [ NAT ] -- [ LAN ]
+
+Bridge
+===============================
+[ VM ] -- [ Bridge ] -- [ NIC ] -- [ LAN ]
+
+Isolated
+===============================
+[ VM ] -- [ Bridge ] -- X -- [ LAN ]
+
+Routed
+===============================
+[ VM ] -- [ Bridge ] -- [ Routing ] -- [ LAN ]
+
+
+Macvtap
+===============================
+[ VM ] -- [ Macvtap ] -- [ NIC ] -- [ LAN ]
+```
+
+
+
+### In Libvirt
+
+```sh
+NAT      = Bridge + Routing + NAT
+Bridge   = Bridge + Physical NIC
+Isolated = Bridge + No External Forwarding
+Routed   = Bridge + Routing
+Macvtap  = MACVTAP + Physical NIC
+```
+
+
+## Network Commands
+
+show all vrtual networks
+```sh
+virsh net-list --all
+```
+
+show default network config
+```sh
+virsh net-dumpxml default
+```
+show vm intefaces
+```sh
+virsh domiflist ubuntu-vm01
+```
+
+## New Vitual Network
+
+### Create Vitual Network
+```sh
+vim my-network.xml
+```
+```xml
+<network>
+  <name>my-network</name>
+  <forward mode='nat'/>
+  <bridge name='virbr10'/>
+  <ip address='10.10.10.1'
+      netmask='255.255.255.0'>
+    <dhcp>
+      <range start='10.10.10.100'
+             end='10.10.10.200'/>
+    </dhcp>
+  </ip>
+</network>
+```
+
+register network
+```sh
+virsh net-define my-network.xml
+```
+
+network activation
+```sh
+virsh net-start my-network
+```
+
+autostart netwotk
+```sh
+virsh net-autostart lab-network
+```
+check network connections
+```sh
+virsh net-list --all
+```
+check virtual switch
+```sh
+ip addr show virbr10
+```
+
+### connect a vm to a network
+```sh
+virsh attach-interface \
+  --domain ubuntu-vm01 \
+  --type network \
+  --source my-network \
+  --model virtio \
+  --live \
+  --config
+```
+
+check vm interfaces
+```sh
+virsh domiflist ubuntu-vm01
+```
+
+```sh
+virsh net-update my-network \
+  add-last ip-dhcp-host \
+  "<host mac='52:54:00:12:34:56' \
+  name='ubuntu-vm01' \
+  ip='10.10.10.50'/>" \
+  --live --config
+```
+
+
 # Storage
 # Snappshot
 
