@@ -12,6 +12,9 @@
 
 ```bash
 sudo mkdir -p /opt/docker/portainer
+```
+
+```bash
 cd /opt/docker/portainer
 ```
 
@@ -20,6 +23,7 @@ For a new installation only, generate the shared secret. Do not overwrite an exi
 ```bash
 sudo sh -c 'umask 077; set -C; printf "PORTAINER_VERSION=2.39.0\nBIND_IP=192.168.1.10\nAGENT_SECRET=%s\n" "$(openssl rand -hex 32)" > .env'
 ```
+**BIND_IP = target server ip**
 
 Create `compose.yaml`:
 
@@ -51,11 +55,20 @@ networks:
     name: portainer_network
 ```
 
-```bash
+```sh
 sudo docker compose config --quiet
+```
+```sh
 sudo docker compose pull
+```
+```sh
 sudo docker compose up -d
+```
+```sh
 sudo docker compose ps
+```
+
+```sh
 curl -k --fail https://192.168.1.10:9443/api/status
 ```
 
@@ -65,17 +78,25 @@ Open `https://192.168.1.10:9443` and create the administrator account. Use a tru
 
 On the central server, retrieve the existing version and secret privately:
 
-```bash
+```sh
 sudo grep -E '^(AGENT_SECRET|PORTAINER_VERSION)=' /opt/docker/portainer/.env
 ```
 
 On the agent host:
 
-```bash
+```sh
 sudo mkdir -p /opt/docker/portainer-agent
+```
+```sh
 cd /opt/docker/portainer-agent
+```
+```sh
 sudo touch .env
+```
+```sh
 sudo chmod 600 .env
+```
+```sh
 sudo nano .env
 ```
 
@@ -125,9 +146,7 @@ Apply network firewall rules before publishing the agent port:
 Deny other sources to these ports. For Docker's iptables backend, the following example restricts the agent's published port on `192.168.1.4`:
 
 ```bash
-sudo iptables -I DOCKER-USER 1 -p tcp ! -s 192.168.1.10 \
-  -m conntrack --ctdir ORIGINAL --ctorigdst 192.168.1.4 \
-  --ctorigdstport 9001 -j DROP
+sudo iptables -I DOCKER-USER 1 -p tcp ! -s 192.168.1.10 -m conntrack --ctdir ORIGINAL --ctorigdst 192.168.1.4 --ctorigdstport 9001 -j DROP
 ```
 
 Persist the rule using the host's firewall management system. Use equivalent rules for nftables. UFW alone may not filter Docker-published ports.
@@ -136,18 +155,28 @@ Persist the rule using the host's firewall management system. Use equivalent rul
 
 On `192.168.1.4`:
 
-```bash
+```sh
 cd /opt/docker/portainer-agent
+```
+```sh
 sudo docker compose config --quiet
+```
+```sh
 sudo docker compose pull
+```
+```sh
 sudo docker compose up -d
+```
+```sh
 sudo docker compose ps
+```
+```sh
 sudo docker logs --tail=50 portainer_agent
 ```
 
 On `192.168.1.10`:
 
-```bash
+```sh
 curl -k --connect-timeout 5 https://192.168.1.4:9001/ping
 ```
 
