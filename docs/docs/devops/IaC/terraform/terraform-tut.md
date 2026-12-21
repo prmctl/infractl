@@ -75,13 +75,12 @@ variable "vm_cpu" {
   default = 2
 }
 ```
-
 sensitive : Hides the value from standard output.
 validation : Validates the input value.
 If we do not define a default value, we must provide the variable's value at runtime.
 
-use Variables
 
+#### Use Variables
 ```sh
 resource "libvirt_domain" "web" {
   name   = var.vm_name
@@ -121,8 +120,15 @@ export TF_VAR_arvan_api_key="YOUR_API_KEY"
 
 
 
-## State
+## State & Backend
 Information about the resources managed by Terraform and their relationship to the actual infrastructure.
+
+
+By default, Terraform stores information about the resources it manages 
+in the following file: terraform.tfstate
+
+This file contains information such as virtual machine IDs, networks, disks, and resource attributes.
+
 
 ## Configuration
 Code that defines the desired state of the infrastructure.
