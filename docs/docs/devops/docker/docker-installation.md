@@ -47,15 +47,42 @@ Architectures: $(dpkg --print-architecture)
 Signed-By: /etc/apt/keyrings/docker.asc
 EOF2
 ```
+
+with proxy
+```sh
+sudo curl -x socks5h://127.0.0.1:1080 -fsSL \
+  https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+```
+
+
 ```sh
 sudo apt update
 ```
+
+with proxy
+
+```sh
+sudo apt \
+  -o Acquire::http::Proxy="socks5h://127.0.0.1:1080/" \
+  -o Acquire::https::Proxy="socks5h://127.0.0.1:1080/" \
+  update
+```
+
 
 ## 4. Install Docker Engine and Compose
 
 ```bash
 sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 ```
+
+with proxy
+```sh
+sudo apt -o Acquire::http::Proxy="socks5h://127.0.0.1:1080/" \
+  -o Acquire::https::Proxy="socks5h://127.0.0.1:1080/" \
+  install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+```
+
+
 ```sh
 sudo systemctl enable --now docker containerd
 ```
