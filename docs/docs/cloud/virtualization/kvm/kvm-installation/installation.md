@@ -1,26 +1,56 @@
 
+# Step 1. Pre Check Host OS
 
-check virtual networks
+check distro 
 ```sh
-sudo virsh -c qemu:///system net-list --all
+cat /etc/os-release
+```
+
+check kernel version
+```sh
+uname -r
+```
+
+check cpu info
+```sh
+lscpu
+```
+
+check virualization capability
+```sh
+grep -Ec '(vmx|svm)' /proc/cpuinfo
+```
+
+check os run env(phycial or virtual)
+```sh
+systemd-detect-virt
 ```
 
 
-check virtual vms
+check loaded modules
 ```sh
-sudo virsh -c qemu:///system list --all
+lsmod | grep kvm
 ```
 
-check storage pools
+intel module info
 ```sh
-sudo virsh -c qemu:///system pool-list --all
+modinfo kvm_intel
 ```
 
-
-check host info by Libvirt
 ```sh
-sudo virsh -c qemu:///system nodeinfo
+ls -l /dev/kvm
 ```
+
+check memory info
+```sh
+free -h
+```
+
+check disk info
+```sh
+lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS
+```
+
 
 
 
